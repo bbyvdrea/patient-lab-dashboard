@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="en">
 <head>
@@ -374,9 +373,8 @@
     });
 
 
-    // Search the authorized patient's Observation resources for the six requested LOINC codes.
-    // It reads Observation.code and retrieves matching resources using the authorized patient ID.
-    // The student should see the requested results or the specified empty state.
+    // Search the authorized patient's Observation resources for the requested LOINC codes.
+    // LDL includes both calculated (13457-7) and direct (18262-6) codes.
     function searchObservations(client, patientId) {
 
       var codes = [
@@ -385,7 +383,8 @@
         "8480-6",
         "8462-4",
         "2085-9",
-        "13457-7"
+        "13457-7",
+        "18262-6"
       ];
 
       var codeSearch = codes.map(function (code) {
@@ -535,14 +534,18 @@
     }
 
 
-    // Find the newest Observation containing the requested LOINC code.
+    // Find the newest Observation containing one of the requested LOINC codes.
     // It reads Observation.code and compares effectiveDateTime, falling back to issued.
     // The student should see the most recent matching result for each requested code.
     function newestObservation(observations, code) {
 
+      var codes = Array.isArray(code) ? code : [code];
+
       return observations
         .filter(function (item) {
-          return hasCode(item.code, code);
+          return codes.some(function (candidate) {
+            return hasCode(item.code, candidate);
+          });
         })
         .sort(function (a, b) {
           return observationTime(b).localeCompare(observationTime(a));
@@ -584,6 +587,18 @@
     }
 
 
+    // Format numeric results with no more than two decimal places.
+    function formatQuantityNumber(value) {
+
+      var number = Number(value);
+
+      return Number.isFinite(number)
+        ? number.toFixed(2).replace(/\.?0+$/, "")
+        : String(value);
+
+    }
+
+
     // Read valueQuantity.value and its unit for Height, HDL, or LDL.
     // It reads the selected Observation's valueQuantity and date fields.
     // The student should see the number and unit together, or "Not recorded".
@@ -592,7 +607,7 @@
       var quantity = observation && observation.valueQuantity;
 
       var value = quantity && quantity.value != null
-        ? String(quantity.value) +
+        ? formatQuantityNumber(quantity.value) +
           (
             quantity.unit
               ? " " + quantity.unit
@@ -695,10 +710,10 @@
         var diaUnit = diastolic.unit || diastolic.code || sysUnit;
 
         value =
-          String(systolic.value) +
+          formatQuantityNumber(systolic.value) +
           (sysUnit ? " " + sysUnit : "") +
           "/" +
-          String(diastolic.value) +
+          formatQuantityNumber(diastolic.value) +
           (
             diaUnit && diaUnit !== sysUnit
               ? " " + diaUnit
@@ -770,7 +785,7 @@
       setQuantityRow(
         "ldl-value",
         "ldl-date",
-        newestObservation(observations, "13457-7")
+        newestObservation(observations, ["13457-7", "18262-6"])
       );
 
     }
