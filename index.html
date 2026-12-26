@@ -7,6 +7,7 @@
   <title>Patient record | SMART Patient App</title>
 
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 
   <style>
     :root {
@@ -294,6 +295,29 @@
         </dl>
       </section>
 
+      <section class="panel" aria-labelledby="ips-heading">
+        <h2 id="ips-heading">International Patient Summary</h2>
+        <p id="ips-status" class="status" role="status">
+          Loading clinical information for the summary…
+        </p>
+      </section>
+
+      <section class="panel" aria-labelledby="health-link-heading">
+        <h2 id="health-link-heading">SMART Health Link</h2>
+        <p class="muted">
+          Create an encrypted, shareable link to this patient's summary.
+          The encrypted summary will be uploaded to the public SHL demo API.
+        </p>
+        <p>
+          <button id="create-health-link" type="button" disabled>
+            Create health link
+          </button>
+        </p>
+        <p id="health-link-status" class="status" role="status" hidden></p>
+        <textarea id="share-link" aria-label="Shareable SMART Health Link" hidden readonly></textarea>
+        <div id="qr" aria-label="QR code for the SMART Health Link"></div>
+      </section>
+
       <p class="actions">
         <a href="./" id="sign-out">Sign out</a>
       </p>
@@ -313,6 +337,8 @@
       params.has("code") ||
       params.has("error") ||
       params.has("state");
+
+    var ipsData = null;
 
     // Wait for SMART authorization, then read only the signed-in patient's Patient resource.
     // It uses FHIR.oauth2.ready() and client.patient.read() to retrieve the patient identity.
@@ -338,6 +364,14 @@
                 showObservationError(
                   "Recent results could not be loaded. Your patient information is still available."
                 );
+              })
+              .then(function () {
+                return loadIPSData(client, patient);
+              })
+              .then(function (data) {
+                ipsData = data;
+                showIPSStatus(data);
+                document.getElementById("create-health-link").disabled = false;
               });
 
           })
@@ -360,6 +394,26 @@
       });
 
 
+    document.getElementById("create-health-link").addEventListener("click", function () {
+      var button = document.getElementById("create-health-link");
+      var status = document.getElementById("health-link-status");
+
+      button.disabled = true;
+      status.hidden = false;
+      status.textContent = "Preparing the encrypted summary…";
+
+      createHealthLink(ipsData)
+        .catch(function (error) {
+          status.textContent =
+            "Health link creation failed: " +
+            ((error && error.message) || String(error));
+        })
+        .finally(function () {
+          button.disabled = false;
+        });
+    });
+
+
     // Clear the local SMART session and return to the signed-out page.
     // No FHIR resources are created, updated, or deleted.
     document.getElementById("sign-out").addEventListener("click", function (event) {
@@ -371,6 +425,129 @@
       location.href = "./";
 
     });
+
+
+    // Retrieve the clinical resources used to assemble the patient's IPS document.
+    // Every search is scoped to the authorized patient and read-only.
+    function loadIPSData(client, patient) {
+
+      var resourceTypes = [
+        "Condition",
+        "AllergyIntolerance",
+        "MedicationRequest",
+        "Immunization",
+        "Observation"
+      ];
+
+      return Promise.all(resourceTypes.map(function (resourceType) {
+        return searchPatientResources(client, resourceType, patient.id)
+          .then(function (resources) {
+            return { resourceType: resourceType, resources: resources };
+          })
+          .catch(function (error) {
+            return {
+              resourceType: resourceType,
+              resources: [],
+              error: error
+            };
+          });
+      })).then(function (results) {
+        var data = {
+          patient: patient,
+          conditions: [],
+          allergies: [],
+          medications: [],
+          immunizations: [],
+          observations: [],
+          unavailable: []
+        };
+
+        results.forEach(function (result) {
+          if (result.error) {
+            data.unavailable.push(result.resourceType);
+          }
+
+          if (result.resourceType === "Condition") {
+            data.conditions = result.resources;
+          } else if (result.resourceType === "AllergyIntolerance") {
+            data.allergies = result.resources;
+          } else if (result.resourceType === "MedicationRequest") {
+            data.medications = result.resources;
+          } else if (result.resourceType === "Immunization") {
+            data.immunizations = result.resources;
+          } else if (result.resourceType === "Observation") {
+            data.observations = result.resources;
+          }
+        });
+
+        return data;
+      });
+
+    }
+
+
+    // Retrieve all pages of one patient-scoped FHIR resource search.
+    function searchPatientResources(client, resourceType, patientId) {
+
+      var query = resourceType + "?patient="
+        + encodeURIComponent(patientId)
+        + "&_count=100";
+
+      return getResourcePages(client, query, []);
+
+    }
+
+
+    function getResourcePages(client, query, collected) {
+
+      return client.request(query).then(function (bundle) {
+        var entries = (bundle && Array.isArray(bundle.entry))
+          ? bundle.entry
+          : [];
+
+        entries.forEach(function (item) {
+          if (item && item.resource) {
+            collected.push(item.resource);
+          }
+        });
+
+        var links = (bundle && Array.isArray(bundle.link))
+          ? bundle.link
+          : [];
+
+        var nextLink = links.filter(function (link) {
+          return link && link.relation === "next";
+        })[0];
+
+        if (nextLink && nextLink.url) {
+          return getResourcePages(client, nextLink.url, collected);
+        }
+
+        return collected;
+      });
+
+    }
+
+
+    function showIPSStatus(data) {
+
+      var status = document.getElementById("ips-status");
+      var counts = [
+        data.conditions.length + " problems",
+        data.allergies.length + " allergies",
+        data.medications.length + " medications",
+        data.immunizations.length + " immunizations",
+        data.observations.length + " observations"
+      ];
+
+      status.textContent = "Summary data ready: " + counts.join(", ") + ".";
+
+      if (data.unavailable.length) {
+        status.textContent +=
+          " Could not retrieve: " + data.unavailable.join(", ") + ".";
+      }
+
+    }
 
 
     // Search the authorized patient's Observation resources for the requested LOINC codes.
@@ -583,6 +760,293 @@
         (observation && observation.issued) ||
         ""
       );
+
+    }
+
+
+    // Render a FHIR R4 IPS document Bundle and create a SMART Health Link.
+    // The encrypted file is hosted by the public SHL demo API.
+    async function createHealthLink(data) {
+
+      if (!data || !data.patient) {
+        throw new Error("Patient summary data is not ready yet.");
+      }
+
+      var status = document.getElementById("health-link-status");
+      var shareBox = document.getElementById("share-link");
+      var qrHolder = document.getElementById("qr");
+
+      status.hidden = false;
+      status.textContent = "Encrypting the summary…";
+      shareBox.hidden = true;
+      shareBox.value = "";
+      qrHolder.textContent = "";
+      qrHolder.style.display = "none";
+
+      var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
+      var bundle = ipsBundle(data);
+      var keyBytes = crypto.getRandomValues(new Uint8Array(32));
+      var key = base64url(keyBytes);
+
+      var encrypted = await new jose.CompactEncrypt(
+        new TextEncoder().encode(JSON.stringify(bundle))
+      )
+        .setProtectedHeader({
+          alg: "dir",
+          enc: "A256GCM",
+          cty: "application/fhir+json"
+        })
+        .encrypt(keyBytes);
+
+      status.textContent = "Uploading the encrypted summary…";
+
+      var created = await fetch("https://api.vaxx.link/api/shl", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}"
+      });
+
+      if (!created.ok) {
+        throw new Error("Could not create a health link (" + created.status + ").");
+      }
+
+      var shl = await created.json();
+
+      if (!shl || !shl.id || !shl.managementToken) {
+        throw new Error("The SHL demo API returned an incomplete response.");
+      }
+
+      var uploaded = await fetch(
+        "https://api.vaxx.link/api/shl/" +
+          encodeURIComponent(shl.id) +
+          "/file",
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/fhir+json",
+            authorization: "Bearer " + shl.managementToken
+          },
+          body: encrypted
+        }
+      );
+
+      if (!uploaded.ok) {
+        throw new Error(
+          "Could not upload the encrypted summary (" + uploaded.status + ")."
+        );
+      }
+
+      var payload = {
+        url: "https://api.vaxx.link/api/shl/" + shl.id,
+        key: key,
+        label: "International Patient Summary"
+      };
+
+      var shlink = "shlink:/" + base64url(JSON.stringify(payload));
+      var viewer = "https://viewer.tcpdev.org/shlink.html#" + shlink;
+
+      shareBox.hidden = false;
+      shareBox.value = viewer;
+      await drawQr(viewer);
+
+      status.textContent = "Scan the QR code or copy the link.";
+
+    }
+
+
+    function drawQr(text) {
+
+      var holder = document.getElementById("qr");
+
+      if (typeof QRCode === "undefined") {
+        throw new Error("The QR code library did not load. Copy the link above instead.");
+      }
+
+      holder.style.display = "block";
+      holder.textContent = "";
+
+      new QRCode(holder, {
+        text: text,
+        width: 240,
+        height: 240,
+        correctLevel: QRCode.CorrectLevel.L
+      });
+
+    }
+
+
+    function ipsBundle(data) {
+
+      var sourceResources = [
+        data.patient
+      ].concat(
+        data.conditions,
+        data.allergies,
+        data.medications,
+        data.immunizations,
+        data.observations
+      );
+
+      var entriesByTypeAndId = {};
+      var entries = sourceResources.map(function (source) {
+        var resource = JSON.parse(JSON.stringify(source));
+
+        if (!resource.id) {
+          resource.id = crypto.randomUUID();
+        }
+
+        var fullUrl = "urn:uuid:" + crypto.randomUUID();
+        var bundleEntry = { fullUrl: fullUrl, resource: resource };
+
+        entriesByTypeAndId[resource.resourceType + "/" + resource.id] =
+          fullUrl;
+
+        return bundleEntry;
+      });
+
+      entries.forEach(function (bundleEntry) {
+        rewriteBundleReferences(bundleEntry.resource, entriesByTypeAndId);
+      });
+
+      var patientEntry = entries[0];
+      var conditionEntries = entriesForType(entries, "Condition");
+      var allergyEntries = entriesForType(entries, "AllergyIntolerance");
+      var medicationEntries = entriesForType(entries, "MedicationRequest");
+      var immunizationEntries = entriesForType(entries, "Immunization");
+      var observationEntries = entriesForType(entries, "Observation");
+
+      var composition = {
+        resourceType: "Composition",
+        meta: {
+          profile: [
+            "http://hl7.org/fhir/uv/ips/StructureDefinition/Composition-uv-ips"
+          ]
+        },
+        status: "final",
+        type: loinc("60591-5", "Patient summary Document"),
+        subject: { reference: patientEntry.fullUrl },
+        date: new Date().toISOString(),
+        title: "International Patient Summary",
+        author: [{ display: "SMART Patient App" }],
+        section: [
+          ipsSection("Problem list", "11450-4", conditionEntries),
+          ipsSection("Allergies and intolerances", "48765-2", allergyEntries),
+          ipsSection("Medication summary", "10160-0", medicationEntries),
+          ipsSection("Immunizations", "11369-6", immunizationEntries),
+          ipsSection("Results", "30954-2", observationEntries)
+        ]
+      };
+
+      var compositionEntry = {
+        fullUrl: "urn:uuid:" + crypto.randomUUID(),
+        resource: composition
+      };
+
+      return {
+        resourceType: "Bundle",
+        meta: {
+          profile: [
+            "http://hl7.org/fhir/uv/ips/StructureDefinition/Bundle-uv-ips"
+          ]
+        },
+        type: "document",
+        timestamp: new Date().toISOString(),
+        entry: [compositionEntry].concat(entries)
+      };
+
+    }
+
+
+    function entriesForType(entries, resourceType) {
+
+      return entries.filter(function (item) {
+        return item.resource.resourceType === resourceType;
+      });
+
+    }
+
+
+    function ipsSection(title, code, entries) {
+
+      var section = {
+        title: title,
+        code: loinc(code, title)
+      };
+
+      if (entries.length) {
+        section.entry = entries.map(function (item) {
+          return { reference: item.fullUrl };
+        });
+      } else {
+        section.emptyReason = {
+          coding: [{
+            system: "http://terminology.hl7.org/CodeSystem/list-empty",
+            code: "unavailable",
+            display: "No information available"
+          }]
+        };
+      }
+
+      return section;
+
+    }
+
+
+    function rewriteBundleReferences(value, references) {
+
+      if (!value || typeof value !== "object") {
+        return;
+      }
+
+      Object.keys(value).forEach(function (key) {
+        var item = value[key];
+
+        if (key === "reference" && typeof item === "string") {
+          var match = item.match(/(?:^|\/)(Patient|Condition|AllergyIntolerance|MedicationRequest|Immunization|Observation)\/([^/?#]+)(?:\/_history\/[^/?#]+)?$/);
+
+          if (match) {
+            var referenceKey = match[1] + "/" + match[2];
+            if (references[referenceKey]) {
+              value[key] = references[referenceKey];
+            }
+          }
+        } else if (item && typeof item === "object") {
+          rewriteBundleReferences(item, references);
+        }
+      });
+
+    }
+
+
+    function loinc(code, display) {
+
+      return {
+        coding: [{
+          system: "http://loinc.org",
+          code: code,
+          display: display
+        }]
+      };
+
+    }
+
+
+    function base64url(value) {
+
+      var bytes = typeof value === "string"
+        ? new TextEncoder().encode(value)
+        : value;
+
+      var binary = "";
+
+      bytes.forEach(function (byte) {
+        binary += String.fromCharCode(byte);
+      });
+
+      return btoa(binary)
+        .replace(/=+$/g, "")
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_");
 
     }
 
