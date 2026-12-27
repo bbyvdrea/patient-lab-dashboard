@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f7fa">
-  <title>Patient record | SMART Patient App</title>
+  <meta name="theme-color" content="#f4f1e7">
+  <title>Clara Health</title>
 
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -12,9 +12,11 @@
   <style>
     :root {
       color-scheme: light;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      color: #172b3a;
-      background: #f5f7fa;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #203b2d;
+      background: #f4f1e7;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
     }
 
     * {
@@ -24,15 +26,23 @@
     body {
       margin: 0;
       min-width: 320px;
+      background: #f4f1e7;
       font-size: 1rem;
       line-height: 1.55;
     }
 
     main {
-      width: min(100% - 2rem, 52rem);
+      width: min(100% - 2rem, 58rem);
       margin: 0 auto;
-      padding: 2.5rem 0 3rem;
+      padding: 1.5rem 0 2rem;
     }
+
+    .brand-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 0 1.5rem; }
+    .brand-name { margin: 0; color: #244b37; font-size: clamp(1.55rem, 4vw, 2rem); letter-spacing: -0.04em; }
+    .tagline { margin: 0.2rem 0 0; color: #637b66; font-size: 0.98rem; }
+    .language-control { display: flex; align-items: center; gap: 0.3rem; padding: 0.25rem; border: 1px solid #d4ddcf; border-radius: 999px; background: #fffdf7; white-space: nowrap; }
+    .language-control button { border: 0; border-radius: 999px; background: transparent; color: #355944; padding: 0.45rem 0.7rem; font-size: 0.88rem; cursor: pointer; }
+    .language-control button[aria-pressed="true"] { background: #355944; color: #fffdf7; }
 
     h1 {
       margin: 0 0 0.35rem;
@@ -49,29 +59,23 @@
       margin: 0.5rem 0;
     }
 
-    a {
-      color: #075b91;
-      text-underline-offset: 0.18em;
-    }
+    a { color: #315d43; text-underline-offset: 0.18em; }
+    button, textarea { font: inherit; }
+    button:not(.language-control button) { border: 1px solid #355944; border-radius: 999px; background: #355944; color: #fffdf7; padding: 0.7rem 1.1rem; font-weight: 650; cursor: pointer; }
+    button:disabled { opacity: 0.55; cursor: wait; }
+    textarea { width: 100%; min-height: 5.5rem; padding: 0.8rem; border: 1px solid #cbd7c5; border-radius: 12px; background: #fffdf7; color: #203b2d; overflow-wrap: anywhere; }
+    :focus-visible { outline: 3px solid #a2b99c; outline-offset: 3px; }
 
     a:focus-visible {
       outline: 3px solid #f0a202;
       outline-offset: 3px;
     }
 
-    .intro {
-      color: #425466;
-      margin-bottom: 1.5rem;
-    }
+    .intro { color: #536d59; margin-bottom: 1.5rem; max-width: 42rem; }
 
-    .panel {
-      background: #ffffff;
-      border: 1px solid #d8e0e8;
-      border-radius: 12px;
-      padding: 1.35rem;
-      margin-top: 1.25rem;
-      box-shadow: 0 2px 8px rgb(23 43 58 / 4%);
-    }
+    .panel { background: #fffdf7; border: 1px solid #dbe2d5; border-radius: 18px; padding: clamp(1rem, 3vw, 1.5rem); margin-top: 1.1rem; box-shadow: 0 8px 26px rgb(39 67 47 / 6%); }
+    .site-footer { margin-top: 1.6rem; padding: 1rem 0 0.25rem; border-top: 1px solid #dbe2d5; color: #637b66; font-size: 0.9rem; }
+    #qr img, #qr canvas { max-width: 100%; height: auto; border: 8px solid #fffdf7; border-radius: 12px; }
 
     .identity-grid {
       display: grid;
@@ -107,7 +111,7 @@
       grid-template-columns: minmax(8rem, 1fr) minmax(0, 1.4fr);
       gap: 0.35rem 1rem;
       padding: 0.9rem 0;
-      border-bottom: 1px solid #e4e9ee;
+      border-bottom: 1px solid #e0e7dc;
     }
 
     .result-row:last-child {
@@ -117,7 +121,7 @@
 
     .result-row dt {
       font-size: 1rem;
-      color: #172b3a;
+      color: #244b37;
     }
 
     .result-value {
@@ -132,12 +136,7 @@
       font-size: 0.9rem;
     }
 
-    .status {
-      padding: 0.85rem 1rem;
-      border-radius: 8px;
-      background: #eef4f8;
-      color: #243e50;
-    }
+    .status { padding: 0.85rem 1rem; border-radius: 12px; background: #edf2e9; color: #355944; }
 
     .error {
       padding: 0.85rem 1rem;
@@ -165,9 +164,9 @@
         padding-top: 1.5rem;
       }
 
-      .panel {
-        padding: 1rem;
-      }
+      .panel { padding: 1rem; }
+      .brand-header { align-items: flex-start; flex-direction: column; }
+      .language-control { align-self: flex-end; }
 
       .identity-grid {
         grid-template-columns: 1fr;
@@ -188,20 +187,24 @@
 
 <body>
   <main>
+    <header class="brand-header">
+      <div><h1 class="brand-name">Clara Health</h1><p id="tagline" class="tagline" data-i18n="tagline"></p></div>
+      <div class="language-control" role="group" aria-label="Language" data-i18n-aria-label="language">
+        <button type="button" data-language="en" aria-pressed="true">English</button>
+        <button type="button" data-language="es" aria-pressed="false">Español</button>
+      </div>
+    </header>
 
     <!-- Signed-out page with the original navigation links. -->
     <section id="signed-out" aria-labelledby="page-title">
-      <h1 id="page-title">Patient record</h1>
+      <h1 id="page-title" data-i18n="pageTitle"></h1>
 
-      <p class="intro">
-        Sign in to view the patient information and recent laboratory results
-        available in the SMART sandbox.
-      </p>
+      <p class="intro" data-i18n="signedOutIntro"></p>
 
-      <nav aria-label="Patient app links">
+      <nav aria-label="Patient app links" data-i18n-aria-label="appLinks">
         <ul>
-          <li><a href="./launch.html">Sign in</a></li>
-          <li><a href="./health.html">Health check</a></li>
+          <li><a href="./launch.html" data-i18n="signIn"></a></li>
+          <li><a href="./health.html" data-i18n="healthCheck"></a></li>
         </ul>
       </nav>
     </section>
@@ -209,42 +212,38 @@
     <!-- Patient record displayed after successful SMART authorization. -->
     <section id="record" hidden aria-labelledby="record-title">
 
-      <h1 id="record-title">Patient record</h1>
+      <h1 id="record-title" data-i18n="pageTitle"></h1>
 
-      <p class="intro">
-        Your information from the connected health record.
-      </p>
+      <p class="intro" data-i18n="recordIntro"></p>
 
       <!-- Patient identity appears before laboratory results. -->
       <section class="panel" aria-labelledby="identity-heading">
 
-        <h2 id="identity-heading">Patient information</h2>
+        <h2 id="identity-heading" data-i18n="patientInfo"></h2>
 
-        <p id="identity-loading" class="status" role="status">
-          Loading patient information…
-        </p>
+        <p id="identity-loading" class="status" role="status" data-i18n="loadingPatient"></p>
 
         <p id="identity-error" class="error" role="alert" hidden></p>
 
         <dl id="identity" class="identity-grid" hidden>
 
           <div>
-            <dt>Name</dt>
+            <dt data-i18n="name"></dt>
             <dd id="patient-name"></dd>
           </div>
 
           <div>
-            <dt>Gender</dt>
+            <dt data-i18n="gender"></dt>
             <dd id="patient-gender"></dd>
           </div>
 
           <div>
-            <dt>Date of birth</dt>
+            <dt data-i18n="birthDate"></dt>
             <dd id="patient-birth-date"></dd>
           </div>
 
           <div>
-            <dt>Age</dt>
+            <dt data-i18n="age"></dt>
             <dd id="patient-age"></dd>
           </div>
 
@@ -254,41 +253,37 @@
       <!-- Four requested laboratory and vital-sign results. -->
       <section class="panel" aria-labelledby="results-heading">
 
-        <h2 id="results-heading">Recent results</h2>
+        <h2 id="results-heading" data-i18n="recentResults"></h2>
 
-        <p id="results-loading" class="status" role="status">
-          Loading recent results…
-        </p>
+        <p id="results-loading" class="status" role="status" data-i18n="loadingResults"></p>
 
         <p id="observations-error" class="error" role="alert" hidden></p>
 
-        <p id="observations-empty" class="muted" hidden>
-          The sandbox patient has no matching observations.
-        </p>
+        <p id="observations-empty" class="muted" hidden data-i18n="noObservations"></p>
 
         <dl id="results-list" class="results-list" hidden>
 
           <div class="result-row">
-            <dt>Height</dt>
-            <dd class="result-value" id="height-value">Not recorded</dd>
+            <dt data-i18n="height"></dt>
+            <dd class="result-value" id="height-value"></dd>
             <dd class="result-date" id="height-date"></dd>
           </div>
 
           <div class="result-row">
-            <dt>Blood pressure</dt>
-            <dd class="result-value" id="blood-pressure-value">Not recorded</dd>
+            <dt data-i18n="bloodPressure"></dt>
+            <dd class="result-value" id="blood-pressure-value"></dd>
             <dd class="result-date" id="blood-pressure-date"></dd>
           </div>
 
           <div class="result-row">
-            <dt>HDL</dt>
-            <dd class="result-value" id="hdl-value">Not recorded</dd>
+            <dt data-i18n="hdl"></dt>
+            <dd class="result-value" id="hdl-value"></dd>
             <dd class="result-date" id="hdl-date"></dd>
           </div>
 
           <div class="result-row">
-            <dt>LDL</dt>
-            <dd class="result-value" id="ldl-value">Not recorded</dd>
+            <dt data-i18n="ldl"></dt>
+            <dd class="result-value" id="ldl-value"></dd>
             <dd class="result-date" id="ldl-date"></dd>
           </div>
 
@@ -296,37 +291,30 @@
       </section>
 
       <section class="panel" aria-labelledby="ips-heading">
-        <h2 id="ips-heading">International Patient Summary</h2>
-        <p id="ips-status" class="status" role="status">
-          Loading clinical information for the summary…
-        </p>
+        <h2 id="ips-heading" data-i18n="ipsHeading"></h2>
+        <p id="ips-status" class="status" role="status" data-i18n="loadingIPS"></p>
       </section>
 
       <section class="panel" aria-labelledby="health-link-heading">
-        <h2 id="health-link-heading">SMART Health Link</h2>
-        <p class="muted">
-          Create an encrypted, shareable link to this patient's summary.
-          The encrypted summary will be uploaded to the public SHL demo API.
-        </p>
+        <h2 id="health-link-heading" data-i18n="healthLinkHeading"></h2>
+        <p class="muted" data-i18n="healthLinkDescription"></p>
         <p>
-          <button id="create-health-link" type="button" disabled>
-            Create health link
-          </button>
+          <button id="create-health-link" type="button" disabled data-i18n="createHealthLink"></button>
         </p>
         <p id="health-link-status" class="status" role="status" hidden></p>
-        <textarea id="share-link" aria-label="Shareable SMART Health Link" hidden readonly></textarea>
-        <div id="qr" aria-label="QR code for the SMART Health Link"></div>
+        <textarea id="share-link" aria-label="Shareable SMART Health Link" data-i18n-aria-label="shareLinkAria" hidden readonly></textarea>
+        <div id="qr" aria-label="QR code for the SMART Health Link" data-i18n-aria-label="qrAria"></div>
       </section>
 
       <p class="actions">
-        <a href="./" id="sign-out">Sign out</a>
+        <a href="./" id="sign-out" data-i18n="signOut"></a>
       </p>
 
     </section>
 
     <!-- General authentication or patient-loading error. -->
     <p id="error" class="error" role="alert" hidden></p>
-
+    <footer class="site-footer"><span id="designer-credit" data-i18n="designerCredit"></span></footer>
   </main>
 
   <script>
@@ -339,6 +327,212 @@
       params.has("state");
 
     var ipsData = null;
+    var currentPatient = null;
+    var currentObservations = null;
+    var currentLanguage = localStorage.getItem("clara-language") === "es" ? "es" : "en";
+    var observationLoadFailed = false;
+    var patientLoadFailed = false;
+    var generalErrorDetail = "";
+    var generalErrorVisible = false;
+    var healthLinkErrorDetail = "";
+
+    var translations = {
+      en: {
+        tagline: "Your health, made clearer",
+        language: "Language",
+        pageTitle: "Patient record",
+        signedOutIntro: "Sign in to view patient information and recent laboratory results available in the SMART sandbox.",
+        appLinks: "Patient app links",
+        signIn: "Sign in",
+        healthCheck: "Health check",
+        recordIntro: "Your information from the connected health record.",
+        patientInfo: "Patient information",
+        loadingPatient: "Loading patient information…",
+        name: "Name",
+        gender: "Gender",
+        birthDate: "Date of birth",
+        age: "Age",
+        recentResults: "Recent results",
+        loadingResults: "Loading recent results…",
+        noObservations: "The sandbox patient has no matching observations.",
+        height: "Height",
+        bloodPressure: "Blood pressure",
+        hdl: "HDL",
+        ldl: "LDL",
+        ipsHeading: "International Patient Summary",
+        loadingIPS: "Loading clinical information for the summary…",
+        healthLinkHeading: "SMART Health Link",
+        healthLinkDescription: "Create an encrypted, shareable link to this patient's summary. The encrypted summary will be uploaded to the public SHL demo API.",
+        createHealthLink: "Create health link",
+        shareLinkAria: "Shareable SMART Health Link",
+        qrAria: "QR code for the SMART Health Link",
+        signOut: "Sign out",
+        designerCredit: "Designed by Andrea Escamilla",
+        notRecorded: "Not recorded",
+        ageNotRecorded: "Not recorded",
+        years: "years",
+        date: "Date",
+        patientLoadError: "Patient information could not be loaded. Please sign in again and try once more.",
+        observationLoadError: "Recent results could not be loaded. Your patient information is still available.",
+        generalError: "We could not load your patient record. Please sign in again and try once more.",
+        details: "Details:",
+        sharePreparing: "Preparing the encrypted summary…",
+        shareEncrypting: "Encrypting the summary…",
+        shareUploading: "Uploading the encrypted summary…",
+        shareSuccess: "Scan the QR code or copy the link.",
+        shareErrorPrefix: "Health link creation failed:",
+        summaryNotReady: "Patient summary data is not ready yet.",
+        createApiError: "Could not create a health link ({status}).",
+        uploadApiError: "Could not upload the encrypted summary ({status}).",
+        apiIncomplete: "The SHL demo API returned an incomplete response.",
+        qrMissing: "The QR code library did not load. Copy the link above instead.",
+        summaryReady: "Summary data ready: {counts}.",
+        summaryUnavailable: "Could not retrieve: {items}.",
+        problems: "problems",
+        allergies: "allergies",
+        medications: "medications",
+        immunizations: "immunizations",
+        observations: "observations",
+        launchTitle: "Starting patient sign-in…",
+        launchBody: "You are opening the SMART sandbox. Sign in there as the patient, then it will return you here.",
+        launchFailed: "Could not start sign-in"
+      },
+      es: {
+        tagline: "Tu salud, con claridad.",
+        language: "Idioma",
+        pageTitle: "Registro del paciente",
+        signedOutIntro: "Inicia sesión para ver la información del paciente y los resultados de laboratorio disponibles en el entorno SMART.",
+        appLinks: "Enlaces de la aplicación para pacientes",
+        signIn: "Iniciar sesión",
+        healthCheck: "Estado del servicio",
+        recordIntro: "Tu información del expediente de salud conectado.",
+        patientInfo: "Información del paciente",
+        loadingPatient: "Cargando información del paciente…",
+        name: "Nombre",
+        gender: "Género",
+        birthDate: "Fecha de nacimiento",
+        age: "Edad",
+        recentResults: "Resultados recientes",
+        loadingResults: "Cargando resultados recientes…",
+        noObservations: "El paciente de prueba no tiene observaciones coincidentes.",
+        height: "Estatura",
+        bloodPressure: "Presión arterial",
+        hdl: "HDL",
+        ldl: "LDL",
+        ipsHeading: "Resumen internacional del paciente",
+        loadingIPS: "Cargando información clínica para el resumen…",
+        healthLinkHeading: "Enlace de salud SMART",
+        healthLinkDescription: "Crea un enlace cifrado y compartible al resumen del paciente. El resumen cifrado se subirá a la API pública de demostración SHL.",
+        createHealthLink: "Crear enlace de salud",
+        shareLinkAria: "Enlace de salud SMART para compartir",
+        qrAria: "Código QR del enlace de salud SMART",
+        signOut: "Cerrar sesión",
+        designerCredit: "Diseñado por Andrea Escamilla",
+        notRecorded: "No registrado",
+        ageNotRecorded: "No registrada",
+        years: "años",
+        date: "Fecha",
+        patientLoadError: "No se pudo cargar la información del paciente. Inicia sesión de nuevo e inténtalo otra vez.",
+        observationLoadError: "No se pudieron cargar los resultados recientes. La información del paciente sigue disponible.",
+        generalError: "No se pudo cargar el registro del paciente. Inicia sesión de nuevo e inténtalo otra vez.",
+        details: "Detalles:",
+        sharePreparing: "Preparando el resumen cifrado…",
+        shareEncrypting: "Cifrando el resumen…",
+        shareUploading: "Subiendo el resumen cifrado…",
+        shareSuccess: "Escanea el código QR o copia el enlace.",
+        shareErrorPrefix: "No se pudo crear el enlace de salud:",
+        summaryNotReady: "Los datos del resumen del paciente todavía no están listos.",
+        createApiError: "No se pudo crear el enlace de salud ({status}).",
+        uploadApiError: "No se pudo subir el resumen cifrado ({status}).",
+        apiIncomplete: "La API de demostración SHL devolvió una respuesta incompleta.",
+        qrMissing: "No se cargó la biblioteca del código QR. Copia el enlace de arriba.",
+        summaryReady: "Datos del resumen listos: {counts}.",
+        summaryUnavailable: "No se pudieron recuperar: {items}.",
+        problems: "problemas",
+        allergies: "alergias",
+        medications: "medicamentos",
+        immunizations: "vacunas",
+        observations: "observaciones",
+        launchTitle: "Iniciando sesión del paciente…",
+        launchBody: "Se abrirá el entorno SMART. Inicia sesión allí como paciente y luego volverás aquí.",
+        launchFailed: "No se pudo iniciar sesión"
+      }
+    };
+
+    function t(key, values) {
+      var value = translations[currentLanguage][key] || translations.en[key] || key;
+      if (values) {
+        Object.keys(values).forEach(function (name) {
+          value = value.replace("{" + name + "}", values[name]);
+        });
+      }
+      return value;
+    }
+
+    function setHealthStatus(key, detail) {
+      var node = document.getElementById("health-link-status");
+      node.hidden = false;
+      node.textContent = detail
+        ? t(key) + " " + detail
+        : t(key);
+      node.setAttribute("data-status-key", key);
+    }
+
+    function applyLanguage(language) {
+      currentLanguage = language === "es" ? "es" : "en";
+      localStorage.setItem("clara-language", currentLanguage);
+      document.documentElement.lang = currentLanguage;
+      document.title = "Clara Health | " + t("pageTitle");
+
+      document.querySelectorAll("[data-i18n]").forEach(function (node) {
+        node.textContent = t(node.getAttribute("data-i18n"));
+      });
+      document.querySelectorAll("[data-i18n-aria-label]").forEach(function (node) {
+        node.setAttribute("aria-label", t(node.getAttribute("data-i18n-aria-label")));
+      });
+      document.querySelectorAll("[data-language]").forEach(function (button) {
+        button.setAttribute("aria-pressed", button.getAttribute("data-language") === currentLanguage);
+      });
+
+      if (!document.getElementById("identity-loading").hidden) {
+        document.getElementById("identity-loading").textContent = t("loadingPatient");
+      }
+      if (!document.getElementById("results-loading").hidden) {
+        document.getElementById("results-loading").textContent = t("loadingResults");
+      }
+      if (!ipsData) {
+        document.getElementById("ips-status").textContent = t("loadingIPS");
+      }
+      if (patientLoadFailed) {
+        document.getElementById("identity-error").textContent = t("patientLoadError");
+      }
+      if (observationLoadFailed) {
+        document.getElementById("observations-error").textContent = t("observationLoadError");
+      }
+      if (generalErrorVisible) {
+        document.getElementById("error").textContent = t("generalError") +
+          (generalErrorDetail ? " " + t("details") + " " + generalErrorDetail : "");
+      }
+      if (healthLinkErrorDetail) {
+        setHealthStatus("shareErrorPrefix", healthLinkErrorDetail);
+      } else {
+        var healthStatus = document.getElementById("health-link-status");
+        var statusKey = healthStatus.getAttribute("data-status-key");
+        if (statusKey && !healthStatus.hidden) setHealthStatus(statusKey);
+      }
+
+      if (currentPatient) showPatient(currentPatient);
+      if (currentObservations) showObservations(currentObservations);
+      if (ipsData) showIPSStatus(ipsData);
+    }
+
+    document.querySelectorAll("[data-language]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        applyLanguage(button.getAttribute("data-language"));
+      });
+    });
+
+    applyLanguage(currentLanguage);
 
     // Wait for SMART authorization, then read only the signed-in patient's Patient resource.
     // It uses FHIR.oauth2.ready() and client.patient.read() to retrieve the patient identity.
@@ -353,17 +547,18 @@
         return client.patient.read()
           .then(function (patient) {
 
+            currentPatient = patient;
             showPatient(patient);
 
             // Search Observations using the patient ID from the authorized client.
             return searchObservations(client, client.patient.id)
               .then(function (observations) {
+                currentObservations = observations;
                 showObservations(observations);
               })
               .catch(function () {
-                showObservationError(
-                  "Recent results could not be loaded. Your patient information is still available."
-                );
+                observationLoadFailed = true;
+                showObservationError();
               })
               .then(function () {
                 return loadIPSData(client, patient);
@@ -377,9 +572,8 @@
           })
           .catch(function (error) {
 
-            showPatientError(
-              "Patient information could not be loaded. Please sign in again and try once more."
-            );
+            patientLoadFailed = true;
+            showPatientError();
 
             throw error;
           });
@@ -396,17 +590,15 @@
 
     document.getElementById("create-health-link").addEventListener("click", function () {
       var button = document.getElementById("create-health-link");
-      var status = document.getElementById("health-link-status");
 
       button.disabled = true;
-      status.hidden = false;
-      status.textContent = "Preparing the encrypted summary…";
+      healthLinkErrorDetail = "";
+      setHealthStatus("sharePreparing");
 
       createHealthLink(ipsData)
         .catch(function (error) {
-          status.textContent =
-            "Health link creation failed: " +
-            ((error && error.message) || String(error));
+          healthLinkErrorDetail = (error && error.message) || String(error);
+          setHealthStatus("shareErrorPrefix", healthLinkErrorDetail);
         })
         .finally(function () {
           button.disabled = false;
@@ -533,18 +725,18 @@
 
       var status = document.getElementById("ips-status");
       var counts = [
-        data.conditions.length + " problems",
-        data.allergies.length + " allergies",
-        data.medications.length + " medications",
-        data.immunizations.length + " immunizations",
-        data.observations.length + " observations"
+        data.conditions.length + " " + t("problems"),
+        data.allergies.length + " " + t("allergies"),
+        data.medications.length + " " + t("medications"),
+        data.immunizations.length + " " + t("immunizations"),
+        data.observations.length + " " + t("observations")
       ];
 
-      status.textContent = "Summary data ready: " + counts.join(", ") + ".";
+      status.textContent = t("summaryReady", { counts: counts.join(", ") });
 
       if (data.unavailable.length) {
-        status.textContent +=
-          " Could not retrieve: " + data.unavailable.join(", ") + ".";
+        status.textContent += " " +
+          t("summaryUnavailable", { items: data.unavailable.join(", ") });
       }
 
     }
@@ -634,10 +826,10 @@
         formatName(patient.name);
 
       document.getElementById("patient-gender").textContent =
-        patient.gender || "Not recorded";
+        patient.gender || t("notRecorded");
 
       document.getElementById("patient-birth-date").textContent =
-        patient.birthDate || "Not recorded";
+        patient.birthDate || t("notRecorded");
 
       document.getElementById("patient-age").textContent =
         formatAge(patient.birthDate);
@@ -657,7 +849,7 @@
       })[0] || list.filter(Boolean)[0];
 
       if (!name) {
-        return "Not recorded";
+        return t("notRecorded");
       }
 
       if (name.text) {
@@ -669,7 +861,7 @@
         : "";
 
       return (given + " " + (name.family || "")).trim()
-        || "Not recorded";
+        || t("notRecorded");
 
     }
 
@@ -683,7 +875,7 @@
         !birthDate ||
         !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(birthDate)
       ) {
-        return "Not recorded";
+        return t("ageNotRecorded");
       }
 
       var parts = birthDate.split("-").map(Number);
@@ -706,7 +898,7 @@
         age -= 1;
       }
 
-      return age >= 0 ? age + " years" : "Not recorded";
+      return age >= 0 ? age + " " + t("years") : t("ageNotRecorded");
 
     }
 
@@ -769,7 +961,7 @@
     async function createHealthLink(data) {
 
       if (!data || !data.patient) {
-        throw new Error("Patient summary data is not ready yet.");
+        throw new Error(t("summaryNotReady"));
       }
 
       var status = document.getElementById("health-link-status");
@@ -777,7 +969,7 @@
       var qrHolder = document.getElementById("qr");
 
       status.hidden = false;
-      status.textContent = "Encrypting the summary…";
+      setHealthStatus("shareEncrypting");
       shareBox.hidden = true;
       shareBox.value = "";
       qrHolder.textContent = "";
@@ -798,7 +990,7 @@
         })
         .encrypt(keyBytes);
 
-      status.textContent = "Uploading the encrypted summary…";
+      setHealthStatus("shareUploading");
 
       var created = await fetch("https://api.vaxx.link/api/shl", {
         method: "POST",
@@ -807,13 +999,13 @@
       });
 
       if (!created.ok) {
-        throw new Error("Could not create a health link (" + created.status + ").");
+        throw new Error(t("createApiError", { status: created.status }));
       }
 
       var shl = await created.json();
 
       if (!shl || !shl.id || !shl.managementToken) {
-        throw new Error("The SHL demo API returned an incomplete response.");
+        throw new Error(t("apiIncomplete"));
       }
 
       var uploaded = await fetch(
@@ -831,9 +1023,7 @@
       );
 
       if (!uploaded.ok) {
-        throw new Error(
-          "Could not upload the encrypted summary (" + uploaded.status + ")."
-        );
+        throw new Error(t("uploadApiError", { status: uploaded.status }));
       }
 
       var payload = {
@@ -849,7 +1039,7 @@
       shareBox.value = viewer;
       await drawQr(viewer);
 
-      status.textContent = "Scan the QR code or copy the link.";
+      setHealthStatus("shareSuccess");
 
     }
 
@@ -859,7 +1049,7 @@
       var holder = document.getElementById("qr");
 
       if (typeof QRCode === "undefined") {
-        throw new Error("The QR code library did not load. Copy the link above instead.");
+        throw new Error(t("qrMissing"));
       }
 
       holder.style.display = "block";
@@ -1079,13 +1269,13 @@
                 ? " " + quantity.code
                 : ""
           )
-        : "Not recorded";
+        : t("notRecorded");
 
       document.getElementById(valueId).textContent = value;
 
       document.getElementById(dateId).textContent =
         observationTime(observation)
-          ? "Date: " + formatDate(observationTime(observation))
+          ? t("date") + ": " + formatDate(observationTime(observation))
           : "Date not recorded";
 
     }
@@ -1160,7 +1350,7 @@
       var diastolic = parts.diastolic &&
         parts.diastolic.valueQuantity;
 
-      var value = "Not recorded";
+      var value = t("notRecorded");
 
       if (
         systolic &&
@@ -1193,7 +1383,7 @@
 
       document.getElementById("blood-pressure-date").textContent =
         date
-          ? "Date: " + formatDate(date)
+          ? t("date") + ": " + formatDate(date)
           : "Date not recorded";
 
     }
@@ -1258,15 +1448,12 @@
     // Show an Observation search error without hiding the loaded patient identity.
     // It updates the error text and removes the results loading message.
     // The student should still see the patient's identity and a readable error.
-    function showObservationError(message) {
+    function showObservationError() {
 
       document.getElementById("results-loading").hidden = true;
-
       document.getElementById("results-list").hidden = false;
-
       document.getElementById("observations-error").textContent =
-        message;
-
+        t("observationLoadError");
       document.getElementById("observations-error").hidden = false;
 
     }
@@ -1275,12 +1462,11 @@
     // Show a Patient resource error in the identity section.
     // It updates the patient information error message without removing the record page.
     // The student should see a readable error rather than an empty identity panel.
-    function showPatientError(message) {
+    function showPatientError() {
 
       document.getElementById("identity-loading").hidden = true;
-
-      document.getElementById("identity-error").textContent = message;
-
+      document.getElementById("identity-error").textContent =
+        t("patientLoadError");
       document.getElementById("identity-error").hidden = false;
 
     }
@@ -1295,14 +1481,10 @@
 
       node.hidden = false;
 
-      node.textContent =
-        "We could not load your patient record. Please sign in again and try once more.";
-
-      if (error && error.message) {
-
-        node.textContent += " Details: " + error.message;
-
-      }
+      generalErrorVisible = true;
+      generalErrorDetail = (error && error.message) || "";
+      node.textContent = t("generalError") +
+        (generalErrorDetail ? " " + t("details") + " " + generalErrorDetail : "");
 
     }
 
